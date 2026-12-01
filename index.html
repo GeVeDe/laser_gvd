@@ -34,59 +34,19 @@
 
         <!-- SECCIÓN DE CATÁLOGO DE PRODUCTOS -->
         <section class="catalog-section">
+            <!-- BLOQUE PRIORITARIO: PRODUCTOS DE TEMPORADA -->
+            <div class="season-box" id="seasonCatalogBox" style="display: none;">
+                <div class="season-header">
+                    <h3 class="season-title">Productos de temporada</h3>
+                </div>
+                <div class="products-grid" id="seasonProductsGrid"></div>
+            </div>
+
             <h2 class="section-title">Catálogo de Productos</h2>
             <p class="section-subtitle">Grabados y entregas rápidas</p>
 
-            <div class="products-grid">
-
-                <!-- TARJETA 1 -->
-                <div class="product-card">
-                    <div class="product-img-wrapper img-placas">
-                        <img src="assets/placa-mascotaAI.jpeg" alt="Placas para Mascota" onerror="this.src='https://via.placeholder.com/200'">
-                    </div>
-                    <div class="product-info">
-                        <h3>Placas para Mascota aluminio de color</h3>
-                        <p class="price">Desde $60 MXN</p>
-                        <button class="btn-detail" onclick="openModal('Placas para Mascota aluminio de color', '60')">Ver Producto / Encargar</button>
-                    </div>
-                </div>
-
-                <!-- TARJETA 2 -->
-                <div class="product-card">
-                    <div class="product-img-wrapper">
-                        <img src="assets/placa-mascota-AC.jpeg" alt="Placa para mascota acero inoxidable" onerror="this.src='https://via.placeholder.com/200'">
-                    </div>
-                    <div class="product-info">
-                        <h3>Placa para mascota acero inoxidable</h3>
-                        <p class="price">Desde $130 MXN</p>
-                        <button class="btn-detail" onclick="openModal('Placa para mascota acero inoxidable', '130')">Ver Producto / Encargar</button>
-                    </div>
-                </div>
-
-                <!-- TARJETA 3 -->
-                <div class="product-card">
-                    <div class="product-img-wrapper">
-                        <img src="assets/llavero-destapador.jpeg" alt="Llaveros Destapador" onerror="this.src='https://via.placeholder.com/200'">
-                    </div>
-                    <div class="product-info">
-                        <h3>Llavero Destapador</h3>
-                        <p class="price">Desde $80 MXN</p>
-                        <button class="btn-detail" onclick="openModal('Llavero Destapador', '80')">Ver Producto / Encargar</button>
-                    </div>
-                </div>
-
-                <!-- TARJETA 4 -->
-                <div class="product-card">
-                    <div class="product-img-wrapper">
-                        <img src="assets/cuadro-blanco-negroAI.jpeg" alt="Cajas MDF" onerror="this.src='https://via.placeholder.com/200'">
-                    </div>
-                    <div class="product-info">
-                        <h3>Cuadros a blanco y negro</h3>
-                        <p class="price">Desde $120 MXN</p>
-                        <button class="btn-detail" onclick="openModal('Cuadros a blanco y negro', '120')">Ver Producto / Encargar</button>
-                    </div>
-                </div>
-
+            <div class="products-grid" id="productsGrid">
+                <p class="catalog-status">Cargando catálogo...</p>
             </div>
 
             <!-- TARJETA / BANNER INFORMATIVO DE PEDIDOS PERSONALIZADOS -->
@@ -101,7 +61,6 @@
                    💬 Contactar por WhatsApp
                 </a>
             </div>
-
         </section>
 
         <!-- SECCIÓN DE UBICACIÓN -->
@@ -115,84 +74,92 @@
 
         <!-- VENTANA EMERGENTE (MODAL) PARA ENCARGOS -->
         <div id="productModal" class="modal">
-            <div class="modal-content">
+            <div class="modal-content modal-boceto">
                 <span class="close-btn" onclick="closeModal()">&times;</span>
-                
-                <h2 id="modalTitle">Nombre del Producto</h2>
-                <p id="modalPrice" class="price">$0 MXN</p>
-                <p class="modal-desc">Pieza personalizada mediante corte y grabado láser de alta precisión.</p>
-                
-                <hr class="divider">
 
-                <!-- FORMULARIO DE PERSONALIZACIÓN -->
-                <form id="orderForm" onsubmit="realizarEncargo(event)">
-                    
-                    <!-- Contenedor Texto General -->
-                    <div class="form-group" id="textGroup">
-                        <label for="customText">Texto o Nombre a grabar:</label>
-                        <input type="text" id="customText" placeholder="Ej. Frase, dedicatoria o diseño" oninput="toggleFields()">
+                <div class="modal-scroll-body">
+                    <!-- CARRUSEL DE FOTOS DEL PRODUCTO -->
+                    <div id="modalCarousel" class="modal-carousel" style="display: none;">
+                        <div class="carousel-stage">
+                            <button type="button" class="carousel-nav prev" onclick="cambiarSlideCarrusel(-1)" aria-label="Foto anterior">&#10094;</button>
+                            <img id="carouselMainImg" src="" alt="Vista del producto">
+                            <button type="button" class="carousel-nav next" onclick="cambiarSlideCarrusel(1)" aria-label="Foto siguiente">&#10095;</button>
+                        </div>
+                        <div id="carouselDots" class="carousel-dots"></div>
                     </div>
 
-                    <!-- Campos Específicos para Placas de Mascota (Nombre, Frase y Teléfono separados) -->
-                    <div id="petFieldsGroup" style="display: none; margin-bottom: 15px;">
-                        <div class="form-group" style="margin-bottom: 10px;">
-                            <label for="petName">Nombre de la Mascota:</label>
-                            <input type="text" id="petName" placeholder="Ej. Max">
-                        </div>
-
-                        <div class="form-group" style="margin-bottom: 10px;">
-                            <label for="petPhrase">Frase arriba del teléfono (Opcional):</label>
-                            <select id="petPhrase" onchange="toggleCustomPhrase()">
-                                <option value="">Sin frase (Solo teléfono)</option>
-                                <option value="Regrésame a casa">Regrésame a casa</option>
-                                <option value="Marca a mi mami">Marca a mi mami</option>
-                                <option value="Marca a mi papi">Marca a mi papi</option>
-                                <option value="¡Me perdí! Ayúdame a volver">¡Me perdí! Ayúdame a volver</option>
-                                <option value="Soy muy querido, llámales">Soy muy querido, llámales</option>
-                                <option value="otra">Escribir otra frase...</option>
-                            </select>
-                            <input type="text" id="petCustomPhrase" placeholder="Escribe tu frase corta aquí" style="display: none; margin-top: 6px;">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="petPhone">Teléfono de Contacto:</label>
-                            <input type="text" id="petPhone" placeholder="Ej. 646 123 4567">
+                    <!-- ENCABEZADO: NOMBRE + PRECIO -->
+                    <div class="modal-header-row">
+                        <h2 id="modalTitle">Nombre del Producto</h2>
+                        <div id="modalPriceBox" class="modal-price-box">
+                            <span id="modalPrice" class="price">$0.00 MXN</span>
+                            <span id="modalOriginalPrice" class="price-original" style="display: none;"></span>
+                            <span id="modalPromoBadge" class="promo-badge" style="display: none;"></span>
                         </div>
                     </div>
 
-                    <!-- Contenedor Imagen -->
-                    <div class="form-group" id="fileGroup">
-                        <label for="customFile">Imagen o Logo de referencia:</label>
-                        <div class="file-input-container" id="fileInputWrapper">
-                            <input type="file" id="customFile" accept="image/*" onchange="previewImage(event)">
-                            <label for="customFile" class="file-upload-btn">
-                                <i class="fas fa-cloud-upload-alt"></i> Seleccionar imagen
-                            </label>
+                    <p id="modalDesc" class="modal-desc">Descripción breve del producto, material y medidas aproximadas.</p>
+                    <p id="modalStock" class="modal-stock"></p>
+
+                    <!-- VARIANTES / OPCIONES + CANTIDAD + AGREGAR -->
+                    <div class="variants-section" id="variantsSection">
+                        <div class="variants-header-text">
+                            <span class="variants-label" id="variantsLabel">Opciones / Colores:</span>
+                            <span class="selected-variant-name" id="selectedVariantText"></span>
                         </div>
 
-                        <div id="imagePreviewContainer" class="preview-container" style="display: none;">
-                            <img id="imagePreview" src="" alt="Vista previa">
-                            <button type="button" class="remove-img-btn" onclick="removeImage()" title="Quitar imagen">&times;</button>
+                        <div id="variantThumbsGrid" class="variant-thumbs-grid" style="display: none;"></div>
+                        <div id="variantChipsGrid" class="variant-chips-grid"></div>
+
+                        <div class="form-group color-inline-group" id="colorGroup" style="display: none;">
+                            <label for="colorSelect">Color:</label>
+                            <select id="colorSelect"></select>
                         </div>
 
-                        <small class="file-note">Si requieres imagen con texto, debe venir editada o podemos apoyarte. ⚠️ <em>Nota: El grabado está sujeto a aprobación según claridad, contraste y tamaño mínimo de letra.</em></small>
+                        <div class="variants-qty-row">
+                            <span class="qty-title">Cant.</span>
+                            <div class="qty-stepper">
+                                <button type="button" onclick="ajustarCantidadDraft(-1)">-</button>
+                                <span id="draftQtyValue">1</span>
+                                <button type="button" onclick="ajustarCantidadDraft(1)">+</button>
+                            </div>
+                            <button type="button" class="btn-add-item" id="btnAgregarPieza" onclick="agregarPiezasAlPedido()">Agregar</button>
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label>Tiempo estimado de entrega:</label>
-                        <p class="delivery-time">⚡ 24 a 48 horas hábiles</p>
+                    <!-- PIEZAS AGREGADAS (CADA UNIDAD PERSONALIZABLE POR SEPARADO) -->
+                    <div class="added-items-section" id="addedItemsSection">
+                        <div class="section-divider-label">
+                            <span>── Piezas agregadas (<span id="addedItemsCount">0</span>) ──</span>
+                        </div>
+                        <div id="addedItemsList" class="added-items-list"></div>
                     </div>
 
-                    <!-- Botón principal para generar el pedido -->
-                    <button type="submit" class="btn-order">
-                        <i class="fas fa-check-circle"></i> Realizar Encargo
+                    <!-- CONDICIONES Y ENTREGA -->
+                    <div class="conditions-section">
+                        <div class="section-divider-label">
+                            <span>── Condiciones y entrega ──</span>
+                        </div>
+                        <p class="delivery-time">⚡ Entrega estimada: 24 a 48 hrs hábiles</p>
+                        <p class="file-note" id="imageConditionNote" style="display: none;">
+                            ⚠️ Grabados con imagen sujetos a revisión según claridad, contraste y tamaño mínimo de letra. Si requieres imagen con texto, debe venir editada o podemos apoyarte.
+                        </p>
+                        <a href="https://wa.me/526461378014?text=Hola%20Laser%20GVD,%20tengo%20una%20duda%20sobre%20un%20pedido." target="_blank" class="btn-whatsapp-support">
+                            <i class="fab fa-whatsapp"></i> ¿Dudas? Escríbenos por WhatsApp
+                        </a>
+                    </div>
+                </div>
+
+                <!-- PIE FIJO INFERIOR: TOTAL + HACER ENCARGO -->
+                <div class="modal-footer-bar">
+                    <div class="total-box">
+                        <span>Total:</span>
+                        <strong id="modalTotalAmount">$0.00 MXN</strong>
+                    </div>
+                    <button type="button" class="btn-order" id="btnSubmitOrder" onclick="realizarEncargo(event)">
+                        Hacer encargo
                     </button>
-
-                    <!-- Botón secundario de WhatsApp para dudas -->
-                    <a href="https://wa.me/526461378014?text=Hola%20Laser%20GVD,%20tengo%20una%20duda%20sobre%20un%20pedido." target="_blank" class="btn-whatsapp-support">
-                        <i class="fab fa-whatsapp"></i> ¿Tienes dudas? Contáctanos por WhatsApp
-                    </a>
-                </form>
+                </div>
             </div>
         </div>
         
