@@ -396,7 +396,7 @@ function actualizarCabeceraPrecioStock() {
         stockEl.innerText = `Disponible: ${v.stock}`;
         stockEl.classList.remove("sin-stock");
         btnAdd.disabled = false;
-    } else if (productoActual.stockTotal > 0) {
+    } else if (!v && productoActual.stockTotal > 0) {
         stockEl.innerText = `Disponible: ${productoActual.stockTotal}`;
         stockEl.classList.remove("sin-stock");
         btnAdd.disabled = false;
