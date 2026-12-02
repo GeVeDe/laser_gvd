@@ -42,8 +42,15 @@
                 <div class="products-grid" id="seasonProductsGrid"></div>
             </div>
 
-            <h2 class="section-title">Catálogo de Productos</h2>
-            <p class="section-subtitle">Grabados y entregas rápidas</p>
+            <div class="catalog-header-bar">
+                <div>
+                    <h2 class="section-title">Catálogo de Productos</h2>
+                    <p class="section-subtitle">Piezas personalizadas hechas con detalle</p>
+                </div>
+                <button type="button" class="btn-open-cart" onclick="abrirCarrito()">
+                    <i class="fas fa-shopping-cart"></i> Carrito (<span id="cartBadgeCount">0</span>)
+                </button>
+            </div>
 
             <div class="products-grid" id="productsGrid">
                 <p class="catalog-status">Cargando catálogo...</p>
@@ -72,7 +79,7 @@
             </a>
         </section>
 
-        <!-- VENTANA EMERGENTE (MODAL) PARA ENCARGOS -->
+        <!-- VENTANA EMERGENTE (MODAL) DE PRODUCTO -->
         <div id="productModal" class="modal">
             <div class="modal-content modal-boceto">
                 <span class="close-btn" onclick="closeModal()">&times;</span>
@@ -88,20 +95,18 @@
                         <div id="carouselDots" class="carousel-dots"></div>
                     </div>
 
-                    <!-- ENCABEZADO: NOMBRE + PRECIO -->
+                    <!-- ENCABEZADO: NOMBRE + PRECIO ÚNICO SUPERIOR DERECHA -->
                     <div class="modal-header-row">
                         <h2 id="modalTitle">Nombre del Producto</h2>
                         <div id="modalPriceBox" class="modal-price-box">
                             <span id="modalPrice" class="price">$0.00 MXN</span>
-                            <span id="modalOriginalPrice" class="price-original" style="display: none;"></span>
-                            <span id="modalPromoBadge" class="promo-badge" style="display: none;"></span>
                         </div>
                     </div>
 
                     <p id="modalDesc" class="modal-desc">Descripción breve del producto, material y medidas aproximadas.</p>
                     <p id="modalStock" class="modal-stock"></p>
 
-                    <!-- VARIANTES / OPCIONES + CANTIDAD + AGREGAR -->
+                    <!-- VARIANTES / OPCIONES + CANTIDAD + AGREGAR AL CARRITO -->
                     <div class="variants-section" id="variantsSection">
                         <div class="variants-header-text">
                             <span class="variants-label" id="variantsLabel">Opciones / Colores:</span>
@@ -123,16 +128,8 @@
                                 <span id="draftQtyValue">1</span>
                                 <button type="button" onclick="ajustarCantidadDraft(1)">+</button>
                             </div>
-                            <button type="button" class="btn-add-item" id="btnAgregarPieza" onclick="agregarPiezasAlPedido()">Agregar</button>
+                            <button type="button" class="btn-add-item" id="btnAgregarPieza" onclick="agregarPiezasAlCarrito()">Agregar al carrito</button>
                         </div>
-                    </div>
-
-                    <!-- PIEZAS AGREGADAS (CADA UNIDAD PERSONALIZABLE POR SEPARADO) -->
-                    <div class="added-items-section" id="addedItemsSection">
-                        <div class="section-divider-label">
-                            <span>── Piezas agregadas (<span id="addedItemsCount">0</span>) ──</span>
-                        </div>
-                        <div id="addedItemsList" class="added-items-list"></div>
                     </div>
 
                     <!-- CONDICIONES Y ENTREGA -->
@@ -140,7 +137,9 @@
                         <div class="section-divider-label">
                             <span>── Condiciones y entrega ──</span>
                         </div>
-                        <p class="delivery-time">⚡ Entrega estimada: 24 a 48 hrs hábiles</p>
+                        <p class="delivery-coord-note">
+                            💬 El tiempo y punto de entrega se coordinan directamente por mensaje al confirmar tu pedido.
+                        </p>
                         <p class="file-note" id="imageConditionNote" style="display: none;">
                             ⚠️ Grabados con imagen sujetos a revisión según claridad, contraste y tamaño mínimo de letra. Si requieres imagen con texto, debe venir editada o podemos apoyarte.
                         </p>
@@ -150,14 +149,49 @@
                     </div>
                 </div>
 
-                <!-- PIE FIJO INFERIOR: TOTAL + HACER ENCARGO -->
+                <!-- PIE FIJO INFERIOR: ACCESO AL CARRITO -->
                 <div class="modal-footer-bar">
                     <div class="total-box">
-                        <span>Total:</span>
-                        <strong id="modalTotalAmount">$0.00 MXN</strong>
+                        <span>Carrito:</span>
+                        <strong id="modalCartSummary">$0.00 MXN</strong>
+                    </div>
+                    <button type="button" class="btn-order" onclick="abrirCarrito()">
+                        Ver carrito (<span id="modalCartCount">0</span>)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA EMERGENTE (MODAL) DEL CARRITO UNIFICADO -->
+        <div id="cartModal" class="modal">
+            <div class="modal-content modal-boceto">
+                <span class="close-btn" onclick="cerrarCarrito()">&times;</span>
+
+                <div class="modal-scroll-body">
+                    <h2 class="cart-modal-title">Tu Pedido</h2>
+                    <p class="cart-modal-subtitle">Revisa las piezas que agregaste antes de encargar.</p>
+
+                    <div id="cartItemsList" class="added-items-list">
+                        <p class="catalog-status">Tu carrito está vacío.</p>
+                    </div>
+
+                    <div class="conditions-section">
+                        <div class="section-divider-label">
+                            <span>── Entrega y confirmación ──</span>
+                        </div>
+                        <p class="delivery-coord-note">
+                            💬 Te confirmaré el tiempo estimado y el lugar de entrega por mensaje una vez recibida tu orden.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="modal-footer-bar">
+                    <div class="total-box">
+                        <span>Total a pagar:</span>
+                        <strong id="cartTotalAmount">$0.00 MXN</strong>
                     </div>
                     <button type="button" class="btn-order" id="btnSubmitOrder" onclick="realizarEncargo(event)">
-                        Hacer encargo
+                        Encargar
                     </button>
                 </div>
             </div>
