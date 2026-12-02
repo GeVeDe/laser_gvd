@@ -16,6 +16,7 @@ const FRASES_PRECARGADAS = [
 let productosPublicados = [];
 let productoActual = null;
 let slideActualCarrusel = 0;
+let fotoVarianteTemporalCarrusel = null;
 
 let indiceVarianteDraft = 0;
 let cantidadDraft = 1;
@@ -232,17 +233,29 @@ function escaparHtml(texto) {
 function abrirProductoPorIndice(idx) {
     const prod = productosPublicados[idx];
     if (!prod) return;
+    fotoVarianteTemporalCarrusel = null;
     openModalWithProduct(prod);
 }
 
 function obtenerGaleriaCompleta(prod) {
-    return [...(prod.imagenes || [])];
+    const base = [...(prod.imagenes || [])];
+    if (fotoVarianteTemporalCarrusel) {
+        return [
+            fotoVarianteTemporalCarrusel,
+            ...base.filter((u) => u !== fotoVarianteTemporalCarrusel)
+        ];
+    }
+    return base;
 }
 
 function renderizarCarrusel(prod, fotoPrioritaria) {
     const carouselEl = document.getElementById("modalCarousel");
     const mainImg = document.getElementById("carouselMainImg");
     const dotsEl = document.getElementById("carouselDots");
+
+    if (fotoPrioritaria !== undefined) {
+        fotoVarianteTemporalCarrusel = fotoPrioritaria || null;
+    }
 
     const lista = obtenerGaleriaCompleta(prod);
 
@@ -252,7 +265,7 @@ function renderizarCarrusel(prod, fotoPrioritaria) {
     }
 
     if (fotoPrioritaria && lista.includes(fotoPrioritaria)) {
-        slideActualCarrusel = lista.indexOf(fotoPrioritaria);
+        slideActualCarrusel = 0;
     } else if (slideActualCarrusel >= lista.length) {
         slideActualCarrusel = 0;
     }
@@ -274,6 +287,7 @@ function renderizarCarrusel(prod, fotoPrioritaria) {
 
 function seleccionarSlideCarrusel(i) {
     if (!productoActual) return;
+    fotoVarianteTemporalCarrusel = null;
     const lista = obtenerGaleriaCompleta(productoActual);
     if (i < 0 || i >= lista.length) return;
     slideActualCarrusel = i;
@@ -284,9 +298,19 @@ function seleccionarSlideCarrusel(i) {
 
 function cambiarSlideCarrusel(delta) {
     if (!productoActual) return;
+    const estabaMostrandoVariante = Boolean(fotoVarianteTemporalCarrusel);
+    fotoVarianteTemporalCarrusel = null;
+
     const lista = obtenerGaleriaCompleta(productoActual);
-    if (lista.length <= 1) return;
-    slideActualCarrusel = (slideActualCarrusel + delta + lista.length) % lista.length;
+    if (lista.length === 0) return;
+
+    if (estabaMostrandoVariante) {
+        slideActualCarrusel = delta < 0 ? lista.length - 1 : 0;
+    } else if (lista.length > 1) {
+        slideActualCarrusel = (slideActualCarrusel + delta + lista.length) % lista.length;
+    } else {
+        slideActualCarrusel = 0;
+    }
     seleccionarSlideCarrusel(slideActualCarrusel);
 }
 
@@ -370,6 +394,13 @@ function seleccionarVarianteDraft(idx) {
     indiceVarianteDraft = idx;
     renderizarSelectorVariantes();
     actualizarCabeceraPrecioStock();
+
+    const v = getVarianteActualDraft();
+    if (v && v.imagenUrl) {
+        renderizarCarrusel(productoActual, v.imagenUrl);
+    } else if (fotoVarianteTemporalCarrusel) {
+        renderizarCarrusel(productoActual, null);
+    }
 }
 
 function ajustarCantidadDraft(delta) {
@@ -703,6 +734,7 @@ function quitarImagenItemCarrito(uid) {
 function openModalWithProduct(prod) {
     productoActual = prod;
     slideActualCarrusel = 0;
+    fotoVarianteTemporalCarrusel = null;
     cantidadDraft = 1;
     indiceVarianteDraft = 0;
 
@@ -742,6 +774,7 @@ function openModalWithProduct(prod) {
 function closeModal() {
     document.getElementById("productModal").style.display = "none";
     productoActual = null;
+    fotoVarianteTemporalCarrusel = null;
 }
 
 window.onclick = function(event) {
