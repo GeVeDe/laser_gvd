@@ -19,6 +19,7 @@ let slideActualCarrusel = 0;
 let fotoVarianteTemporalCarrusel = null;
 
 let indiceVarianteDraft = 0;
+let opcionesSeleccionadasDraft = {}; // { "Color": { nombre: "Sin color", extra: 0 }, "Tamaño": { nombre: "12 cm", extra: 5 } }
 let cantidadDraft = 1;
 let carritoOrden = [];
 
@@ -103,9 +104,33 @@ function normalizarProducto(row) {
         ? camposConfig.campos.map(String)
         : [];
 
-    const colores = Array.isArray(camposConfig.colores)
-        ? camposConfig.colores.map(String).filter(Boolean)
-        : [];
+    // Normalizar opciones con incremento (Color, Tamaño, Acabado, etc.)
+    const opcionesExtra = [];
+    if (Array.isArray(camposConfig.opciones_extra)) {
+        for (const op of camposConfig.opciones_extra) {
+            if (!op || typeof op !== "object") continue;
+            const grupo = op.grupo ? String(op.grupo).trim() : "Opción";
+            const valoresRaw = Array.isArray(op.valores) ? op.valores : [];
+            const valores = valoresRaw
+                .filter((val) => val && typeof val === "object" && String(val.nombre || "").trim() !== "")
+                .map((val) => ({
+                    nombre: String(val.nombre).trim(),
+                    extra: Number(val.extra ?? 0) || 0
+                }));
+            if (valores.length > 0) {
+                opcionesExtra.push({ grupo, valores });
+            }
+        }
+    } else if (Array.isArray(camposConfig.colores) && camposConfig.colores.length > 0) {
+        // Compatibilidad con productos creados antes con solo 'colores'
+        opcionesExtra.push({
+            grupo: "Color",
+            valores: camposConfig.colores
+                .map(String)
+                .filter(Boolean)
+                .map((c) => ({ nombre: c, extra: 0 }))
+        });
+    }
 
     const permitirTextoEImagen = Boolean(camposConfig.permitir_texto_e_imagen);
     const agotado = Boolean(row.agotado ?? camposConfig.agotado);
@@ -124,7 +149,7 @@ function normalizarProducto(row) {
         tienePromo,
         esTemporada: Boolean(row.es_temporada),
         campos,
-        colores,
+        opcionesExtra,
         permitirTextoEImagen
     };
 }
@@ -159,7 +184,12 @@ async function cargarCatalogo() {
 function crearCardProductoHTML(prod, idxOriginal) {
     const hayVariosPrecios = prod.variantes.length > 1 &&
         new Set(prod.variantes.map((v) => v.precioFinal)).size > 1;
-    const prefijoPrecio = (prod.modoPrecio === "individual" && hayVariosPrecios) ? "Desde $" : "$";
+    const tieneExtrasConCosto = prod.opcionesExtra.some((g) =>
+        g.valores.some((val) => val.extra > 0)
+    );
+    const prefijoPrecio = ((prod.modoPrecio === "individual" && hayVariosPrecios) || tieneExtrasConCosto)
+        ? "Desde $"
+        : "$";
     const textoPrecio = `${prefijoPrecio}${formatearEnteroODecimal(prod.precioBase)} MXN`;
     const imgSrc = prod.portada || "https://via.placeholder.com/200?text=Laser+GVD";
 
@@ -319,28 +349,48 @@ function getVarianteActualDraft() {
     return productoActual.variantes[indiceVarianteDraft] || productoActual.variantes[0];
 }
 
-// Cada variante usa su propio precio si tiene promo o modo individual;
-// si es precio base y NO tiene promo, usa precioBase del producto.
+function calcularExtraOpcionesSeleccionadas() {
+    let sumaExtra = 0;
+    for (const key of Object.keys(opcionesSeleccionadasDraft)) {
+        const sel = opcionesSeleccionadasDraft[key];
+        if (sel && Number(sel.extra) > 0) {
+            sumaExtra += Number(sel.extra);
+        }
+    }
+    return sumaExtra;
+}
+
+// Precio base (o precio individual si aplica) + suma de incrementos de opciones (Color, Tamaño, etc.)
 function obtenerPrecioUnitarioDraft(varianteOverride = null) {
     if (!productoActual) return 0;
     const v = varianteOverride || getVarianteActualDraft();
+    let base = Number(productoActual.precioBase) || 0;
+
     if (v) {
         if (productoActual.modoPrecio === "individual" && v.precioFinal > 0) {
-            return Number(v.precioFinal);
-        }
-        if (v.enPromo && v.descuentoPct > 0 && v.precioFinal > 0) {
-            return Number(v.precioFinal);
+            base = Number(v.precioFinal);
+        } else if (v.enPromo && v.descuentoPct > 0 && v.precioFinal > 0) {
+            base = Number(v.precioFinal);
         }
     }
-    return Number(productoActual.precioBase) || 0;
+
+    return Number((base + calcularExtraOpcionesSeleccionadas()).toFixed(2));
 }
 
 function actualizarTextoVarianteSeleccionada() {
     const el = document.getElementById("selectedVariantText");
     if (!el) return;
     const v = getVarianteActualDraft();
-    const precio = obtenerPrecioUnitarioDraft(v);
-    el.innerText = v ? `[${v.nombre} - $${formatearEnteroODecimal(precio)}]` : "";
+    if (!v) {
+        el.innerText = "";
+        return;
+    }
+    if (productoActual.modoPrecio === "individual") {
+        const precioVar = Number(v.precioFinal) || Number(productoActual.precioBase) || 0;
+        el.innerText = `[${v.nombre} - $${formatearEnteroODecimal(precioVar)}]`;
+    } else {
+        el.innerText = `[${v.nombre}]`;
+    }
 }
 
 function renderizarSelectorVariantes() {
@@ -374,19 +424,83 @@ function renderizarSelectorVariantes() {
         thumbsGrid.style.display = "none";
     }
 
+    const esPrecioIndividual = productoActual.modoPrecio === "individual";
+
     chipsGrid.innerHTML = variantes.map((v, idx) => {
-        const precioChip = obtenerPrecioUnitarioDraft(v);
-        const promoTxt = (v.enPromo && v.descuentoPct > 0)
+        const tienePromoVar = v.enPromo && v.descuentoPct > 0;
+        let etiquetaPrecio = "";
+        if (esPrecioIndividual) {
+            const pIndividual = Number(v.precioFinal) || Number(productoActual.precioBase) || 0;
+            etiquetaPrecio = ` · $${formatearEnteroODecimal(pIndividual)}`;
+        } else if (tienePromoVar) {
+            etiquetaPrecio = ` · $${formatearEnteroODecimal(v.precioFinal)}`;
+        }
+        const promoTxt = tienePromoVar
             ? ` (-${formatearEnteroODecimal(v.descuentoPct)}%)`
             : "";
+
         return `
             <button type="button"
                 class="variant-chip ${idx === indiceVarianteDraft ? "activa" : ""}"
                 onclick="seleccionarVarianteDraft(${idx})">
-                ${escaparHtml(v.nombre)} · $${formatearEnteroODecimal(precioChip)}${promoTxt}${v.agotado ? " (Agotado)" : ""}
+                ${escaparHtml(v.nombre)}${etiquetaPrecio}${promoTxt}${v.agotado ? " (Agotado)" : ""}
             </button>
         `;
     }).join("");
+}
+
+function renderizarSelectoresOpcionesExtra() {
+    const container = document.getElementById("extraOptionsContainer");
+    if (!container) return;
+
+    const opciones = productoActual.opcionesExtra || [];
+    opcionesSeleccionadasDraft = {};
+
+    if (opciones.length === 0) {
+        container.style.display = "none";
+        container.innerHTML = "";
+        return;
+    }
+
+    container.style.display = "flex";
+    container.innerHTML = opciones.map((op, idxGrupo) => {
+        const primero = op.valores[0];
+        if (primero) {
+            opcionesSeleccionadasDraft[op.grupo] = {
+                nombre: primero.nombre,
+                extra: Number(primero.extra) || 0
+            };
+        }
+
+        return `
+            <div class="form-group">
+                <label>${escaparHtml(op.grupo)}:</label>
+                <select onchange="cambiarOpcionExtraDraft(${idxGrupo}, this.selectedIndex)">
+                    ${op.valores.map((val) => {
+                        const extraNum = Number(val.extra) || 0;
+                        const sufijo = extraNum > 0
+                            ? ` (+$${formatearEnteroODecimal(extraNum)})`
+                            : "";
+                        return `<option value="${escaparHtml(val.nombre)}">${escaparHtml(val.nombre)}${sufijo}</option>`;
+                    }).join("")}
+                </select>
+            </div>
+        `;
+    }).join("");
+}
+
+function cambiarOpcionExtraDraft(idxGrupo, idxValor) {
+    if (!productoActual) return;
+    const grupoObj = productoActual.opcionesExtra[idxGrupo];
+    if (!grupoObj || !grupoObj.valores[idxValor]) return;
+
+    const valObj = grupoObj.valores[idxValor];
+    opcionesSeleccionadasDraft[grupoObj.grupo] = {
+        nombre: valObj.nombre,
+        extra: Number(valObj.extra) || 0
+    };
+
+    actualizarCabeceraPrecioStock();
 }
 
 function seleccionarVarianteDraft(idx) {
@@ -462,20 +576,23 @@ function actualizarIndicadoresCarrito() {
 
 function crearPiezaCarritoDesdeEstadoActual() {
     const v = getVarianteActualDraft();
-    const colorGroup = document.getElementById("colorGroup");
-    const colorSelect = document.getElementById("colorSelect");
-    const colorElegido = colorGroup.style.display !== "none" ? colorSelect.value : "";
-
     const nombreVariante = v ? v.nombre : "Estándar";
     const precioUnitario = obtenerPrecioUnitarioDraft(v);
     const campos = [...(productoActual.campos || [])];
+
+    const resumenOpciones = [];
+    for (const [grupo, sel] of Object.entries(opcionesSeleccionadasDraft)) {
+        if (sel && sel.nombre) {
+            resumenOpciones.push(`${grupo}: ${sel.nombre}`);
+        }
+    }
 
     return {
         uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         productoId: productoActual.id,
         productoNombre: productoActual.nombre,
         varianteNombre: nombreVariante,
-        color: colorElegido,
+        opcionesTexto: resumenOpciones.join(" · "),
         precioUnitario,
         campos,
         permitirTextoEImagen: Boolean(productoActual.permitirTextoEImagen),
@@ -545,8 +662,6 @@ function itemEstaCompleto(item) {
     const tieneFrase = campos.includes("frase");
     const tieneImagen = campos.includes("imagen");
 
-    // Si tiene campo frase (ej. placa de mascota), la frase es opcional
-    // (puede ir sin frase, con frase precargada o con frase personalizada)
     if (tieneImagen && !tieneFrase) {
         return Boolean(d.imagenBase64);
     }
@@ -608,8 +723,8 @@ function renderizarItemsCarrito() {
         const presetActual = item.datos.frasePreset || "Sin frase (solo nombre y teléfono)";
         const esOtraFrase = presetActual === "otra";
 
-        const detalleOpcion = item.color
-            ? `${item.varianteNombre} · ${item.color}`
+        const detalleOpcion = item.opcionesTexto
+            ? `${item.varianteNombre} · ${item.opcionesTexto}`
             : item.varianteNombre;
 
         let formularioHtml = "";
@@ -751,16 +866,7 @@ function openModalWithProduct(prod) {
         prod.permitirTextoEImagen;
     notaImagen.style.display = mostrarNotaTextoImagen ? "block" : "none";
 
-    const colorGroup = document.getElementById("colorGroup");
-    const colorSelect = document.getElementById("colorSelect");
-    const tieneColor = prod.campos.includes("color") && prod.colores.length > 0;
-    colorGroup.style.display = tieneColor ? "flex" : "none";
-    if (tieneColor) {
-        colorSelect.innerHTML = prod.colores
-            .map((c) => `<option value="${escaparHtml(c)}">${escaparHtml(c)}</option>`)
-            .join("");
-    }
-
+    renderizarSelectoresOpcionesExtra();
     renderizarSelectorVariantes();
     actualizarCabeceraPrecioStock();
 
@@ -829,7 +935,7 @@ async function realizarEncargo(e) {
 
     const resumenPiezas = carritoOrden.map((p, idx) => {
         const partes = [`#${idx + 1}: ${p.productoNombre} (${p.varianteNombre})`];
-        if (p.color) partes.push(`Color: ${p.color}`);
+        if (p.opcionesTexto) partes.push(p.opcionesTexto);
         if (p.datos.nombre.trim()) partes.push(`Nombre: ${p.datos.nombre.trim()}`);
         if (p.datos.frase.trim()) partes.push(`Frase: "${p.datos.frase.trim()}"`);
         if (p.datos.telefono.trim()) partes.push(`Tel: ${p.datos.telefono.trim()}`);
